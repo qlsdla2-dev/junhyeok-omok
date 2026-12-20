@@ -4,8 +4,8 @@ import {getGrowthLevel,setGrowthLevel,growthLabel,recordGrowth} from './growth.j
 const $=id=>document.getElementById(id);
 const names=['유치원',...Array.from({length:6},(_,i)=>'초등 '+(i+1)+'학년'),...Array.from({length:3},(_,i)=>'중학생 '+(i+1)+'학년'),...Array.from({length:3},(_,i)=>'고등학생 '+(i+1)+'학년'),...Array.from({length:4},(_,i)=>'대학생 '+(i+1)+'학년'),'박사','교수','프로 선수'];
 const hints=['자유롭게 돌을 골라요.','내 돌을 조금 더 이어요.','가까운 돌을 살펴요.','네 돌을 만들 자리를 봐요.','상대의 네 돌을 살펴요.','공격과 수비를 비교해요.','중앙의 자리를 살펴요.','열린 세 돌을 살펴요.','상대의 응수를 예상해요.','여러 후보를 비교해요.','두 방향의 공격을 살펴요.','상대의 승리 자리를 막아요.','끊어진 줄을 살펴요.','다음 수의 위협을 비교해요.','공격과 수비를 함께 봐요.','유력한 응수를 살펴요.','여러 후보를 깊게 봐요.','두 갈래 위협을 비교해요.','위협을 더 꼼꼼히 살펴요.','현재 가장 깊게 비교해요.'];
-const growthKey='junhyeok-omok-growth';
-let soundPosition=null;let view='home',mode='ai',side=1,level=getGrowthLevel(growthKey),size=15,active={mode,side,level:getGrowthLevel(growthKey),size},state=replay(15,[]),moves=[],started=false,worker=null,timer=null,thinking=false,elapsed=0,clock=null,li=0,attempt=false,finished=false,exampleBoard=null,growthRecorded=false;
+const growthKey='junhyeok-omok-player-level',fixedKey='junhyeok-omok-fixed-level',modeKey='junhyeok-omok-ai-mode';let aiMode=localStorage.getItem(modeKey)==='fixed'?'fixed':'adaptive';
+let soundPosition=null;let view='home',mode='ai',side=1,level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9),size=15,active={mode,side,level:getGrowthLevel(growthKey,1),size},state=replay(15,[]),moves=[],started=false,worker=null,timer=null,thinking=false,elapsed=0,clock=null,li=0,attempt=false,finished=false,exampleBoard=null,growthRecorded=false;
 function show(v){if(view==='game'&&clock!==null){elapsed+=Date.now()-clock;clock=null}view=v;
  for(const id of ['home','setup','game','learn'])$(id).hidden=id!==v;
  $('nav').hidden=v==='home';document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.closest('nav')&&b.dataset.view===v));
@@ -16,13 +16,13 @@ document.querySelectorAll('[data-resume]').forEach(b=>b.onclick=()=>show('game')
 function choices(){for(const b of document.querySelectorAll('[data-mode]'))b.classList.toggle('selected',b.dataset.mode===mode);
  for(const b of document.querySelectorAll('[data-side]'))b.classList.toggle('selected',+b.dataset.side===side);
  for(const b of document.querySelectorAll('[data-size]'))b.classList.toggle('selected',+b.dataset.size===size);
- $('aiPanel').hidden=mode!=='ai';$('hint').textContent=hints[level-1]+' · 함께 성장 중: '+growthLabel(level)}
-for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;choices()};
+ $('aiPanel').hidden=mode!=='ai';document.querySelectorAll('[data-ai-mode]').forEach(b=>{b.classList.toggle('selected',b.dataset.aiMode===aiMode);b.setAttribute('aria-pressed',String(b.dataset.aiMode===aiMode))});$('levelSetting').hidden=aiMode==='adaptive';$('hint').textContent=aiMode==='adaptive'?'AI 모드 · '+level+'단계 '+growthLabel(level)+' · 이기면 +1, 지면 −1':'수준 선택 · '+level+'단계 '+growthLabel(level)+'로 고정'}
+for(const b of document.querySelectorAll('[data-mode]'))b.onclick=()=>{mode=b.dataset.mode;choices()};for(const b of document.querySelectorAll('[data-ai-mode]'))b.onclick=()=>{aiMode=b.dataset.aiMode;try{localStorage.setItem(modeKey,aiMode)}catch(e){};level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9);$('level').value=level;choices()};
 for(const b of document.querySelectorAll('[data-side]'))b.onclick=()=>{side=+b.dataset.side;choices()};
 for(const b of document.querySelectorAll('[data-size]'))b.onclick=()=>{size=+b.dataset.size;choices()};
 names.forEach((n,i)=>{const o=document.createElement('option');o.value=i+1;o.textContent=(i+1)+'단계 · '+n;$('level').append(o);
  const p=document.createElement('p');p.textContent=(i+1)+'단계 · '+n+' — '+hints[i];$('descriptions').append(p)});
-$('level').onchange=()=>{level=setGrowthLevel(growthKey,+$('level').value);choices()};$('help').onclick=()=>$('helpDialog').showModal();$('level').value=level;choices();
+$('level').onchange=()=>{level=setGrowthLevel(fixedKey,+$('level').value,9);choices()};$('help').onclick=()=>$('helpDialog').showModal();$('level').value=level;choices();
 for(const b of document.querySelectorAll('[data-close]'))b.onclick=()=>$(b.dataset.close).close();
 function stop(){if(worker){worker.terminate();worker=null}clearTimeout(timer);thinking=false}
 function duration(){return elapsed+(clock===null?0:Date.now()-clock)}
@@ -40,10 +40,10 @@ function human(){return active.mode==='human'||state.s===active.side}
 function render(){if(!started)return;const position=state.b.join("");if(soundPosition!==null&&position!==soundPosition)playMoveSound();soundPosition=position;
  board($('board'),state.b,active.size,moves.at(-1)??-1,i=>{if(!thinking&&!state.done&&human()&&!state.b[i])play(i)});
  const bottom=active.mode==='human'?1:active.side;
- for(const [id,s,label] of [['bottom',bottom,active.mode==='human'?'1P':'플레이어'],['top',-bottom,active.mode==='human'?'2P':'컴퓨터']]){
+ for(const [id,s,label] of [['bottom',bottom,active.mode==='human'?'1P':'플레이어'],['top',-bottom,active.mode==='human'?'2P':'AI · '+active.level+'단계 '+growthLabel(active.level)]]){
   const e=$(id);e.textContent=label+' · '+(s===1?'⚫ 흑':'⚪ 백')+(!state.done&&s===state.s?' · 차례':'');e.classList.toggle('active',!state.done&&s===state.s)}
  let status=state.done||(thinking?'컴퓨터가 생각 중…':(state.s===1?'흑':'백')+' 차례예요.');
- if(active.mode==='ai'&&!growthRecorded&&state.done){growthRecorded=true;if(state.done==='무승부')status+=' · AI 단계 유지';else{const winner=state.done.startsWith('흑')?1:-1,aiWon=winner===-active.side,result=recordGrowth(growthKey,aiWon);level=result.next;$('level').value=level;choices();status+=' · 다음 AI 단계 '+level+' '+growthLabel(level)}}
+ if(active.mode==='ai'&&!growthRecorded&&state.done){growthRecorded=true;if(state.done==='무승부')status+=' · AI 단계 유지';else{const winner=state.done.startsWith('흑')?1:-1,aiWon=winner===-active.side;if(active.aiMode==='adaptive'){const result=recordGrowth(growthKey,aiWon,1);level=result.next;$('level').value=level;choices();status+=' · 다음 AI 단계 '+level+' '+growthLabel(level)}else status+=' · '+active.level+'단계 유지'}}
  $('status').textContent=status;
  $('undo').disabled=!moves.length;
 }
@@ -51,12 +51,12 @@ function play(i){if(!Number.isInteger(i)||i<0||i>=state.b.length||state.b[i]||st
  moves.push(i);state=replay(active.size,moves);
  if(state.done&&clock!==null){elapsed+=Date.now()-clock;clock=null}render();maybeAI()}
 function maybeAI(){if(!started||view!=='game'||state.done||human()||thinking)return;
- thinking=true;render();let latest=null;
+ thinking=true;render();let latest=null;const strong=active.level>=9;let usedFallback=false;
  function finish(){if(!thinking)return;stop();const i=Number.isInteger(latest)&&!state.b[latest]?latest:candidates(state.b,active.size)[0];if(i!==undefined)play(i);else render()}
- try{worker=new Worker('./ai.js',{type:'module'});worker.onmessage=e=>{if(Number.isInteger(e.data.i))latest=e.data.i;if(e.data.done)finish()};
- worker.onerror=finish;worker.postMessage({b:state.b,n:active.size,s:state.s,level:active.level});timer=setTimeout(finish,2200)}catch(e){finish()}
+ function localFallback(){if(!strong||usedFallback){finish();return}usedFallback=true;clearTimeout(timer);if(worker)worker.terminate();try{worker=new Worker('./ai.js',{type:'module'});worker.onmessage=e=>{if(Number.isInteger(e.data.i))latest=e.data.i;if(e.data.done&&strong&&!Number.isInteger(e.data.i)){localFallback();return}if(e.data.done)finish()};worker.onerror=finish;worker.postMessage({b:state.b,n:active.size,s:state.s,level:active.level});timer=setTimeout(finish,2200)}catch(e){finish()}}
+ try{worker=new Worker(strong?'./rapfi-worker.js':'./ai.js',strong?undefined:{type:'module'});worker.onmessage=e=>{if(e.data.loading){$('status').textContent='오목 엔진을 처음 불러오고 있어요. (약 40MB)';return}if(e.data.ready){$('status').textContent='Rapfi가 수를 읽고 있어요.';clearTimeout(timer);timer=setTimeout(localFallback,Math.max(12000,active.level*1300));return}if(e.data.error){localFallback();return}if(Number.isInteger(e.data.i))latest=e.data.i;if(e.data.done)finish()};worker.onerror=localFallback;worker.postMessage({b:state.b.slice(),n:active.size,s:state.s,level:active.level});timer=setTimeout(localFallback,strong?120000:2200)}catch(e){localFallback()}
 }
-$('start').onclick=()=>{stop();level=getGrowthLevel(growthKey);$('level').value=level;choices();active={mode,side,level,size};state=replay(size,[]);moves=[];elapsed=0;clock=null;growthRecorded=false;started=true;show('game')};
+$('start').onclick=()=>{stop();level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9);$('level').value=level;choices();active={mode,side,level,size,aiMode};state=replay(size,[]);moves=[];elapsed=0;clock=null;growthRecorded=false;started=true;show('game')};
 $('undo').onclick=()=>{if(!moves.length)return;stop();moves.pop();state=replay(active.size,moves);
  if(active.mode==='ai'&&state.s!==active.side&&moves.length){moves.pop();state=replay(active.size,moves)}
  if(clock===null&&!state.done&&view==='game')clock=Date.now();render();maybeAI()};
@@ -70,7 +70,7 @@ const key='junhyeok-omok-saves';
 function saves(){try{return JSON.parse(localStorage.getItem(key)||'[]')}catch(e){return []}}
 function record(){return {version:1,active,moves,elapsed:duration(),date:new Date().toISOString()}}
 function load(r){if(!r||r.version!==1||!SIZES.includes(r.active?.size))throw Error();const next=replay(r.active.size,r.moves);
- stop();active={mode:r.active.mode==='human'?'human':'ai',side:r.active.side===-1?-1:1,level:Math.min(20,Math.max(1,+r.active.level||1)),size:r.active.size};
+ stop();active={mode:r.active.mode==='human'?'human':'ai',side:r.active.side===-1?-1:1,level:Math.min(20,Math.max(1,+r.active.level||1)),size:r.active.size,aiMode:r.active.aiMode==='fixed'?'fixed':'adaptive'};
  ({mode,side,level,size}=active);$('level').value=level;choices();state=next;moves=r.moves.slice();elapsed=Math.max(0,Number(r.elapsed)||0);clock=null;started=true;growthRecorded=!!next.done;
  $('saveDialog').close();leave();show('game')}
 function list(){const box=$('saves');box.textContent='';saves().forEach(r=>{const row=document.createElement('div');row.className='save-row';const p=document.createElement('span'),b=document.createElement('button');
