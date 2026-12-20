@@ -1,7 +1,7 @@
 import {empty,replay,wins,line,candidates,SIZES} from './engine.js';
 import {lessons} from './lessons.js';
 import {getGrowthLevel,setGrowthLevel,growthLabel,recordGrowth} from './growth.js';
-import {playMoveSound} from './sound.js?v=game-polish-4-20261220';
+import {playMoveSound} from './sound.js?v=full-ui-9-20261220';
 const $=id=>document.getElementById(id);
 const names=['유치원',...Array.from({length:6},(_,i)=>'초등 '+(i+1)+'학년'),...Array.from({length:3},(_,i)=>'중학생 '+(i+1)+'학년'),...Array.from({length:3},(_,i)=>'고등학생 '+(i+1)+'학년'),...Array.from({length:4},(_,i)=>'대학생 '+(i+1)+'학년'),'박사','교수','프로 선수'];
 const hints=['자유롭게 돌을 골라요.','내 돌을 조금 더 이어요.','가까운 돌을 살펴요.','네 돌을 만들 자리를 봐요.','상대의 네 돌을 살펴요.','공격과 수비를 비교해요.','중앙의 자리를 살펴요.','열린 세 돌을 살펴요.','상대의 응수를 예상해요.','여러 후보를 비교해요.','두 방향의 공격을 살펴요.','상대의 승리 자리를 막아요.','끊어진 줄을 살펴요.','다음 수의 위협을 비교해요.','공격과 수비를 함께 봐요.','유력한 응수를 살펴요.','여러 후보를 깊게 봐요.','두 갈래 위협을 비교해요.','위협을 더 꼼꼼히 살펴요.','현재 가장 깊게 비교해요.'];
@@ -61,10 +61,10 @@ $('start').onclick=()=>{stop();resultAnnounced=false;level=getGrowthLevel(aiMode
 $('undo').onclick=()=>{if(!moves.length)return;stop();moves.pop();state=replay(active.size,moves);
  if(active.mode==='ai'&&state.s!==active.side&&moves.length){moves.pop();state=replay(active.size,moves)}
  if(clock===null&&!state.done&&view==='game')clock=Date.now();render();maybeAI()};
-function leave(){ $('app').classList.remove('full');$('fullMenu').hidden=true;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+function leave(){ $('app').classList.remove('full');$('fullMenu').hidden=true;if(document.fullscreenElement){const x=document.exitFullscreen();if(x&&x.catch)x.catch(()=>{})}}
 $('fullscreen').onclick=()=>{$('app').classList.add('full');$('fullMenu').hidden=false;if($('app').requestFullscreen)$('app').requestFullscreen().catch(()=>{})};
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)leave()});
-$('fullMenu').onclick=()=>$('menu').showModal();$('menuButton').onclick=()=>$('menu').showModal();$('exit').onclick=()=>{$('menu').close();leave()};
+$('fullMenu').onclick=()=>$('menu').showModal();$('menuButton').onclick=()=>$('menu').showModal();$('fullUndo').onclick=()=>$('undo').click();$('fullExit').onclick=leave;$('fullBack').onclick=()=>$('homeGame').click();$('fullUndo').onclick=()=>$('undo').click();$('fullExit').onclick=leave;$('fullBack').onclick=()=>$('homeGame').click();$('exit').onclick=()=>{$('menu').close();leave()};
 $('settings').onclick=()=>{leave();stop();show('setup')};
 for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{$('menu').close();$(b.dataset.action).click()};
 const key='junhyeok-omok-saves';

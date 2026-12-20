@@ -48,3 +48,20 @@ footer{font-size:13px;margin-top:22px;text-align:center}details{margin-top:8px}i
 #menuButton{background:#f2e8d5;border-color:#ddc89f;color:#58442a}
 .result-dialog{text-align:center;width:min(90vw,390px);padding:24px;border:2px solid #ddc89f;background:linear-gradient(160deg,#fffdf7,#f7ead2);box-shadow:0 16px 50px #33241455}
 .result-dialog h2{margin:3px 0 8px;color:#4d3722}.result-dialog p{margin:10px 0 18px;font-weight:750;font-size:18px}.result-mark{font-size:42px;line-height:1}.result-dialog .choices{justify-content:center}.result-dialog button{min-width:116px}
+
+#fullActions{display:none}
+.full #fullActions{display:flex;position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1002;gap:6px;justify-content:center;max-width:calc(100vw - 10px);white-space:nowrap}
+.full #fullActions button{min-height:42px;padding:6px 10px;border:2px solid #e6c98e;border-radius:13px;background:linear-gradient(#fff4ca,#eab34e);color:#52371e;font-weight:850;box-shadow:0 4px 0 #8e5527,0 6px 12px #39241355}
+.full #fullMenu{display:block;position:static;top:auto;right:auto;z-index:auto;float:none;background:linear-gradient(#fff4ca,#eab34e)}
+
+#app.full #game{width:min(calc(100vw - 12px),calc(100dvh - 130px),1100px)!important;max-width:none!important}
+/* Large, touch-friendly Omok full-screen layout and the same direct controls as Go. */
+#fullActions{display:none}
+#app.full #fullActions{display:flex;position:fixed;top:max(8px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:1002;gap:6px;justify-content:center;max-width:calc(100vw - 10px);white-space:nowrap}
+#app.full #fullActions button{min-height:42px;padding:6px 10px;border:2px solid #e6c98e;border-radius:13px;background:linear-gradient(#fff4ca,#eab34e);color:#52371e;font-weight:850;box-shadow:0 4px 0 #8e5527,0 6px 12px #39241355}
+#app.full #fullMenu{display:block;position:static;top:auto;right:auto;z-index:auto;float:none;background:linear-gradient(#fff4ca,#eab34e)}
+#app.full #game{width:min(calc(100vw - 14px),calc(100dvh - 118px),1200px)!important;max-width:none!important}
+#app.full #board{width:100%;max-width:none}
+button:not(.point){border:2px solid #c89a56;background:linear-gradient(#fff2c1,#e7ae4d);color:#56391f;box-shadow:0 3px 0 #805022;font-weight:800}
+button.selected,button.primary{background:linear-gradient(#edc64f,#d7892e);border-color:#ffe4a5;color:#fff8e6;box-shadow:0 4px 0 #805022,0 0 0 2px #fff2}
+button:not(.point):active{transform:translateY(2px);box-shadow:0 1px 0 #805022}
