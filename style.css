@@ -32,3 +32,9 @@ footer{font-size:13px;margin-top:22px;text-align:center}details{margin-top:8px}i
 .point:focus-visible{outline-offset:-3px}.point.hint{background:#70b69a99}.point.wrong{background:#e9988299}
 #example{max-width:400px;margin:12px auto}.numbers [data-result=O]::after{content:" O";color:#14734e}.numbers [data-result=X]::after{content:" X";color:#a34a29}
 #answers p{width:100%}#feedback.good{color:#18714d}#feedback.bad{color:#a44232}
+.board{border:9px solid #87562e;border-radius:13px;background:repeating-linear-gradient(2deg,#f7daa0 0,#f7daa0 9px,#efc77d 10px,#efc77d 19px);box-shadow:inset 0 0 0 2px #f7e0ad,inset 0 0 0 5px #87562e,0 7px 0 #774826,0 14px 22px #4d361f42}
+.gridlines path{stroke:#794c27!important;stroke-width:.045!important}
+.stone{position:relative}
+.stone::before{content:"";position:absolute;inset:6%;border-radius:50%;border:1px solid #ffffff32;pointer-events:none}
+.stone.black{background:radial-gradient(ellipse at 30% 20%,#737f90 0,#364254 37%,#1a2432 74%,#0d131d 100%);box-shadow:inset -2px -3px 4px #0008,inset 2px 2px 3px #aab9d044,0 3px 3px #3d2c1f70}
+.stone.white{background:radial-gradient(ellipse at 28% 19%,#fff 0,#fff 34%,#e6ebee 69%,#b3bec5 100%);box-shadow:inset -2px -3px 4px #69727a55,inset 2px 2px 3px #fff,0 3px 3px #3d2c1f70}
