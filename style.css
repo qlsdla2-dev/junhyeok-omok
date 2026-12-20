@@ -42,3 +42,9 @@ footer{font-size:13px;margin-top:22px;text-align:center}details{margin-top:8px}i
 .full{position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:auto}
 
 .engine-note{font-size:12px;color:#5a6d61;background:#eaf2ec;padding:8px 10px;border-radius:10px}
+
+/* Keep the play screen calm; the rest of the controls live in the menu. */
+#gameBar>button:not(#fullscreen):not(#restart):not(#menuButton),#bar>button:not(#fullscreen):not(#restart):not(#menuButton){display:none}
+#menuButton{background:#f2e8d5;border-color:#ddc89f;color:#58442a}
+.result-dialog{text-align:center;width:min(90vw,390px);padding:24px;border:2px solid #ddc89f;background:linear-gradient(160deg,#fffdf7,#f7ead2);box-shadow:0 16px 50px #33241455}
+.result-dialog h2{margin:3px 0 8px;color:#4d3722}.result-dialog p{margin:10px 0 18px;font-weight:750;font-size:18px}.result-mark{font-size:42px;line-height:1}.result-dialog .choices{justify-content:center}.result-dialog button{min-width:116px}

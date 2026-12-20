@@ -1,11 +1,12 @@
 import {empty,replay,wins,line,candidates,SIZES} from './engine.js';
 import {lessons} from './lessons.js';
 import {getGrowthLevel,setGrowthLevel,growthLabel,recordGrowth} from './growth.js';
+import {playMoveSound} from './sound.js?v=game-polish-4-20261220';
 const $=id=>document.getElementById(id);
 const names=['유치원',...Array.from({length:6},(_,i)=>'초등 '+(i+1)+'학년'),...Array.from({length:3},(_,i)=>'중학생 '+(i+1)+'학년'),...Array.from({length:3},(_,i)=>'고등학생 '+(i+1)+'학년'),...Array.from({length:4},(_,i)=>'대학생 '+(i+1)+'학년'),'박사','교수','프로 선수'];
 const hints=['자유롭게 돌을 골라요.','내 돌을 조금 더 이어요.','가까운 돌을 살펴요.','네 돌을 만들 자리를 봐요.','상대의 네 돌을 살펴요.','공격과 수비를 비교해요.','중앙의 자리를 살펴요.','열린 세 돌을 살펴요.','상대의 응수를 예상해요.','여러 후보를 비교해요.','두 방향의 공격을 살펴요.','상대의 승리 자리를 막아요.','끊어진 줄을 살펴요.','다음 수의 위협을 비교해요.','공격과 수비를 함께 봐요.','유력한 응수를 살펴요.','여러 후보를 깊게 봐요.','두 갈래 위협을 비교해요.','위협을 더 꼼꼼히 살펴요.','현재 가장 깊게 비교해요.'];
 const growthKey='junhyeok-omok-player-level',fixedKey='junhyeok-omok-fixed-level',modeKey='junhyeok-omok-ai-mode';let aiMode=localStorage.getItem(modeKey)==='fixed'?'fixed':'adaptive';
-let soundPosition=null;let view='home',mode='ai',side=1,level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9),size=15,active={mode,side,level:getGrowthLevel(growthKey,1),size},state=replay(15,[]),moves=[],started=false,worker=null,timer=null,thinking=false,elapsed=0,clock=null,li=0,attempt=false,finished=false,exampleBoard=null,growthRecorded=false;
+let soundPosition=null,resultAnnounced=false;let view='home',mode='ai',side=1,level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9),size=15,active={mode,side,level:getGrowthLevel(growthKey,1),size},state=replay(15,[]),moves=[],started=false,worker=null,timer=null,thinking=false,elapsed=0,clock=null,li=0,attempt=false,finished=false,exampleBoard=null,growthRecorded=false;
 function show(v){if(view==='game'&&clock!==null){elapsed+=Date.now()-clock;clock=null}view=v;
  for(const id of ['home','setup','game','learn'])$(id).hidden=id!==v;
  $('nav').hidden=v==='home';document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('selected',b.closest('nav')&&b.dataset.view===v));
@@ -44,7 +45,7 @@ function render(){if(!started)return;const position=state.b.join("");if(soundPos
   const e=$(id);e.textContent=label+' · '+(s===1?'⚫ 흑':'⚪ 백')+(!state.done&&s===state.s?' · 차례':'');e.classList.toggle('active',!state.done&&s===state.s)}
  let status=state.done||(thinking?'컴퓨터가 생각 중…':(state.s===1?'흑':'백')+' 차례예요.');
  if(active.mode==='ai'&&!growthRecorded&&state.done){growthRecorded=true;if(state.done==='무승부')status+=' · AI 단계 유지';else{const winner=state.done.startsWith('흑')?1:-1,aiWon=winner===-active.side;if(active.aiMode==='adaptive'){const result=recordGrowth(growthKey,aiWon,1);level=result.next;$('level').value=level;choices();status+=' · 다음 AI 단계 '+level+' '+growthLabel(level)}else status+=' · '+active.level+'단계 유지'}}
- $('status').textContent=status;
+ $('status').textContent=status;if(state.done&&!resultAnnounced){resultAnnounced=true;$('resultText').textContent=status;$('resultDialog').showModal()}
  $('undo').disabled=!moves.length;
 }
 function play(i){if(!Number.isInteger(i)||i<0||i>=state.b.length||state.b[i]||state.done)return;
@@ -56,14 +57,14 @@ function maybeAI(){if(!started||view!=='game'||state.done||human()||thinking)ret
  function localFallback(){if(!strong||usedFallback){finish();return}usedFallback=true;clearTimeout(timer);if(worker)worker.terminate();try{worker=new Worker('./ai.js',{type:'module'});worker.onmessage=e=>{if(Number.isInteger(e.data.i))latest=e.data.i;if(e.data.done&&strong&&!Number.isInteger(e.data.i)){localFallback();return}if(e.data.done)finish()};worker.onerror=finish;worker.postMessage({b:state.b,n:active.size,s:state.s,level:active.level});timer=setTimeout(finish,2200)}catch(e){finish()}}
  try{worker=new Worker(strong?'./rapfi-worker.js':'./ai.js',strong?undefined:{type:'module'});worker.onmessage=e=>{if(e.data.loading){$('status').textContent='오목 엔진을 처음 불러오고 있어요. (약 40MB)';return}if(e.data.ready){$('status').textContent='Rapfi가 수를 읽고 있어요.';clearTimeout(timer);timer=setTimeout(localFallback,Math.max(12000,active.level*1300));return}if(e.data.error){localFallback();return}if(Number.isInteger(e.data.i))latest=e.data.i;if(e.data.done)finish()};worker.onerror=localFallback;worker.postMessage({b:state.b.slice(),n:active.size,s:state.s,level:active.level});timer=setTimeout(localFallback,strong?120000:2200)}catch(e){localFallback()}
 }
-$('start').onclick=()=>{stop();level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9);$('level').value=level;choices();active={mode,side,level,size,aiMode};state=replay(size,[]);moves=[];elapsed=0;clock=null;growthRecorded=false;started=true;show('game')};
+$('start').onclick=()=>{stop();resultAnnounced=false;level=getGrowthLevel(aiMode==='adaptive'?growthKey:fixedKey,aiMode==='adaptive'?1:9);$('level').value=level;choices();active={mode,side,level,size,aiMode};state=replay(size,[]);moves=[];elapsed=0;clock=null;growthRecorded=false;started=true;show('game')};
 $('undo').onclick=()=>{if(!moves.length)return;stop();moves.pop();state=replay(active.size,moves);
  if(active.mode==='ai'&&state.s!==active.side&&moves.length){moves.pop();state=replay(active.size,moves)}
  if(clock===null&&!state.done&&view==='game')clock=Date.now();render();maybeAI()};
 function leave(){ $('app').classList.remove('full');$('fullMenu').hidden=true;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 $('fullscreen').onclick=()=>{$('app').classList.add('full');$('fullMenu').hidden=false;if($('app').requestFullscreen)$('app').requestFullscreen().catch(()=>{})};
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)leave()});
-$('fullMenu').onclick=()=>$('menu').showModal();$('exit').onclick=()=>{$('menu').close();leave()};
+$('fullMenu').onclick=()=>$('menu').showModal();$('menuButton').onclick=()=>$('menu').showModal();$('exit').onclick=()=>{$('menu').close();leave()};
 $('settings').onclick=()=>{leave();stop();show('setup')};
 for(const b of document.querySelectorAll('[data-action]'))b.onclick=()=>{$('menu').close();$(b.dataset.action).click()};
 const key='junhyeok-omok-saves';
@@ -100,6 +101,5 @@ lesson();show('home');
 
 function toHome(){if(started&&!state.done&&!confirm("대국이 끝나지 않았어요. 대국을 종료하고 메인 화면으로 갈까요?"))return;document.getElementById("menu").close();stop();leave();show("home")}
 function restartMatch(){if(started&&!state.done&&!confirm("진행 중인 대국을 다시 시작할까요?"))return;document.getElementById("menu").close();document.getElementById("start").click()}
-document.getElementById("homeGame").onclick=toHome;document.getElementById("restart").onclick=document.getElementById("menuRestart").onclick=restartMatch;
+document.getElementById("homeGame").onclick=toHome;document.getElementById("restart").onclick=document.getElementById("menuRestart").onclick=restartMatch;document.getElementById("resultAgain").onclick=()=>{document.getElementById("resultDialog").close();restartMatch()};
 
-let moveSoundContext=null;function playMoveSound(){try{if(!moveSoundContext)moveSoundContext=new(window.AudioContext||window.webkitAudioContext)();if(moveSoundContext.state==="suspended")moveSoundContext.resume();const c=moveSoundContext,o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=420;g.gain.setValueAtTime(.05,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.09);o.connect(g);g.connect(c.destination);o.start();o.stop(c.currentTime+.1)}catch(e){}}document.getElementById("board").addEventListener("pointerdown",()=>{try{if(!moveSoundContext)moveSoundContext=new(window.AudioContext||window.webkitAudioContext)();if(moveSoundContext.state==="suspended")moveSoundContext.resume()}catch(e){}});
